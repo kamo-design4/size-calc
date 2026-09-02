@@ -188,19 +188,19 @@
         
         <div class="input-group">
           <label>幅 (W):</label>
-          <input type="number" id="scaledWidth" placeholder="元サイズ入力後に有効" oninput="onScaledChange('w')" disabled>
+          <input type="number" id="scaledWidth" placeholder="元サイズ入力後に有効" oninput="onScaledInput('w')" onchange="onScaledChange('w')" disabled>
           <span class="unit">mm</span>
         </div>
 
         <div class="input-group">
           <label>高さ (H):</label>
-          <input type="number" id="scaledHeight" placeholder="元サイズ入力後に有効" oninput="onScaledChange('h')" disabled>
+          <input type="number" id="scaledHeight" placeholder="元サイズ入力後に有効" oninput="onScaledInput('h')" onchange="onScaledChange('h')" disabled>
           <span class="unit">mm</span>
         </div>
 
         <div class="input-group">
           <label>面積:</label>
-          <input type="number" id="scaledAreaInput" placeholder="元サイズ入力後に有効" oninput="onScaledChange('area')" disabled>
+          <input type="number" id="scaledAreaInput" placeholder="元サイズ入力後に有効" oninput="onScaledInput('area')" onchange="onScaledChange('area')" disabled>
           <span class="unit">㎠</span>
         </div>
 
@@ -212,7 +212,7 @@
   </div>
 
   <script>
-    let lastChangedMode = 'h'; // 右側で最後に手入力された項目
+    let activeInputType = null;
 
     function calculate() {
       const w = parseFloat(document.getElementById('width').value);
@@ -224,23 +224,18 @@
       const sA = document.getElementById('scaledAreaInput');
 
       if (w > 0 && h > 0) {
-        // 元サイズの面積（四捨五入）
         const area = Math.round((w * h) / 100);
         resultArea.value = `W ${w}mm  H ${h}mm\n${area}㎠`;
 
-        // 右側の入力欄を有効化
         sW.disabled = false;
         sH.disabled = false;
         sA.disabled = false;
 
-        // 右側が空の場合、初期値として元サイズをセット
-        if (!sW.value && !sH.value && !sA.value) {
-          sH.value = h;
-          onScaledChange('h');
-        } else {
-          // すでに入力されている場合は直前の変更項目基準で再計算
-          onScaledChange(lastChangedMode);
-        }
+        // 左側が更新されたら右側をリセットして初期値をセット
+        sW.value = w;
+        sH.value = h;
+        sA.value = area;
+        document.getElementById('resultScaled').value = `W ${w}mm  H ${h}mm\n${area}㎠`;
       } else {
         resultArea.value = '';
         sW.value = '';
@@ -253,8 +248,18 @@
       }
     }
 
-    // 右側の入力（W, H, 面積）が書き換わった時の連動ロジック
+    // タイピング中のリアルタイム計算（相手側の入力欄は上書きしない）
+    function onScaledInput(type) {
+      activeInputType = type;
+      updateCalculatedValues(type, false);
+    }
+
+    // 確定時（Enterまたはフォーカス外れ）に相手側入力欄も上書き更新
     function onScaledChange(type) {
+      updateCalculatedValues(type, true);
+    }
+
+    function updateCalculatedValues(type, updateInputs) {
       const w = parseFloat(document.getElementById('width').value);
       const h = parseFloat(document.getElementById('height').value);
       
@@ -265,38 +270,39 @@
 
       if (!w || !h || w <= 0 || h <= 0) return;
 
-      lastChangedMode = type;
       let newW = 0, newH = 0, newArea = 0;
 
       if (type === 'w') {
-        // 幅を変更 ➔ 高さ・面積が連動
         newW = parseFloat(sWInput.value);
         if (newW > 0) {
           newH = Math.round((h / w) * newW);
           newArea = Math.round((newW * newH) / 100);
-          sHInput.value = newH;
-          sAInput.value = newArea;
+          if (updateInputs) {
+            sHInput.value = newH;
+            sAInput.value = newArea;
+          }
         }
       } else if (type === 'h') {
-        // 高さを変更 ➔ 幅・面積が連動
         newH = parseFloat(sHInput.value);
         if (newH > 0) {
           newW = Math.round((w / h) * newH);
           newArea = Math.round((newW * newH) / 100);
-          sWInput.value = newW;
-          sAInput.value = newArea;
+          if (updateInputs) {
+            sWInput.value = newW;
+            sAInput.value = newArea;
+          }
         }
       } else if (type === 'area') {
-        // 面積を変更 ➔ アスペクト比を保って幅・高さが連動
         newArea = parseFloat(sAInput.value);
         if (newArea > 0) {
-          // 面積(cm2) ➔ mm2に換算
           const areaMm2 = newArea * 100;
-          const aspect = w / h; // 縦横比
+          const aspect = w / h;
           newW = Math.round(Math.sqrt(areaMm2 * aspect));
           newH = Math.round(Math.sqrt(areaMm2 / aspect));
-          sWInput.value = newW;
-          sHInput.value = newH;
+          if (updateInputs) {
+            sWInput.value = newW;
+            sHInput.value = newH;
+          }
         }
       }
 
