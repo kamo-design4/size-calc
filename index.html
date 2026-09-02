@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <title>サイズ・面積・等倍変更ツール</title>
+  <title>サイズ・面積・双方向連動計算ツール</title>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -136,6 +136,12 @@
     }
     .msg-base { color: #1a73e8; }
     .msg-scaled { color: #34a853; }
+    .hint {
+      font-size: 11px;
+      color: #888;
+      margin-bottom: 12px;
+      text-align: right;
+    }
     
     @media (max-width: 720px) {
       .grid { flex-direction: column; }
@@ -172,23 +178,30 @@
         <div class="msg msg-base" id="msg1"></div>
       </div>
 
-      <!-- 右側：等倍変更 -->
+      <!-- 右側：双方向等倍変更 -->
       <div class="card">
         <div class="card-title">
           <span>等倍変更サイズ</span>
-          <span class="badge badge-scaled">自動計算</span>
+          <span class="badge badge-scaled">自由変更</span>
         </div>
+        <div class="hint">どれか1つを変えると他が連動します</div>
         
         <div class="input-group">
-          <label>変更後の高さ:</label>
-          <input type="number" id="scaledHeight" placeholder="元サイズ入力後に有効" oninput="calculateScaled()" disabled>
+          <label>幅 (W):</label>
+          <input type="number" id="scaledWidth" placeholder="元サイズ入力後に有効" oninput="onScaledChange('w')" disabled>
           <span class="unit">mm</span>
         </div>
-        
+
         <div class="input-group">
-          <label>連動する幅:</label>
-          <input type="number" id="scaledWidth" readonly placeholder="自動計算" disabled>
+          <label>高さ (H):</label>
+          <input type="number" id="scaledHeight" placeholder="元サイズ入力後に有効" oninput="onScaledChange('h')" disabled>
           <span class="unit">mm</span>
+        </div>
+
+        <div class="input-group">
+          <label>面積:</label>
+          <input type="number" id="scaledAreaInput" placeholder="元サイズ入力後に有効" oninput="onScaledChange('area')" disabled>
+          <span class="unit">㎠</span>
         </div>
 
         <textarea id="resultScaled" readonly></textarea>
@@ -199,58 +212,97 @@
   </div>
 
   <script>
+    let lastChangedMode = 'h'; // 右側で最後に手入力された項目
+
     function calculate() {
-      const wInput = document.getElementById('width').value;
-      const hInput = document.getElementById('height').value;
+      const w = parseFloat(document.getElementById('width').value);
+      const h = parseFloat(document.getElementById('height').value);
       const resultArea = document.getElementById('result');
       
-      const scaledHInput = document.getElementById('scaledHeight');
-      const scaledWInput = document.getElementById('scaledWidth');
-
-      const w = parseFloat(wInput);
-      const h = parseFloat(hInput);
+      const sW = document.getElementById('scaledWidth');
+      const sH = document.getElementById('scaledHeight');
+      const sA = document.getElementById('scaledAreaInput');
 
       if (w > 0 && h > 0) {
         // 元サイズの面積（四捨五入）
         const area = Math.round((w * h) / 100);
         resultArea.value = `W ${w}mm  H ${h}mm\n${area}㎠`;
 
-        // 等倍変更側の入力欄を有効化
-        scaledHInput.disabled = false;
-        scaledWInput.disabled = false;
+        // 右側の入力欄を有効化
+        sW.disabled = false;
+        sH.disabled = false;
+        sA.disabled = false;
 
-        // すでに「変更後の高さ」が入っている場合は再計算
-        if (scaledHInput.value) {
-          calculateScaled();
+        // 右側が空の場合、初期値として元サイズをセット
+        if (!sW.value && !sH.value && !sA.value) {
+          sH.value = h;
+          onScaledChange('h');
+        } else {
+          // すでに入力されている場合は直前の変更項目基準で再計算
+          onScaledChange(lastChangedMode);
         }
       } else {
         resultArea.value = '';
-        scaledHInput.value = '';
-        scaledWInput.value = '';
+        sW.value = '';
+        sH.value = '';
+        sA.value = '';
         document.getElementById('resultScaled').value = '';
-        scaledHInput.disabled = true;
-        scaledWInput.disabled = true;
+        sW.disabled = true;
+        sH.disabled = true;
+        sA.disabled = true;
       }
     }
 
-    function calculateScaled() {
+    // 右側の入力（W, H, 面積）が書き換わった時の連動ロジック
+    function onScaledChange(type) {
       const w = parseFloat(document.getElementById('width').value);
       const h = parseFloat(document.getElementById('height').value);
-      const scaledH = parseFloat(document.getElementById('scaledHeight').value);
       
-      const scaledWInput = document.getElementById('scaledWidth');
+      const sWInput = document.getElementById('scaledWidth');
+      const sHInput = document.getElementById('scaledHeight');
+      const sAInput = document.getElementById('scaledAreaInput');
       const resultScaledArea = document.getElementById('resultScaled');
 
-      if (w > 0 && h > 0 && scaledH > 0) {
-        // 等倍比率で幅を計算（四捨五入）
-        const scaledW = Math.round((w / h) * scaledH);
-        scaledWInput.value = scaledW;
+      if (!w || !h || w <= 0 || h <= 0) return;
 
-        // 変更後の面積（四捨五入）
-        const scaledArea = Math.round((scaledW * scaledH) / 100);
-        resultScaledArea.value = `W ${scaledW}mm  H ${scaledH}mm\n${scaledArea}㎠`;
+      lastChangedMode = type;
+      let newW = 0, newH = 0, newArea = 0;
+
+      if (type === 'w') {
+        // 幅を変更 ➔ 高さ・面積が連動
+        newW = parseFloat(sWInput.value);
+        if (newW > 0) {
+          newH = Math.round((h / w) * newW);
+          newArea = Math.round((newW * newH) / 100);
+          sHInput.value = newH;
+          sAInput.value = newArea;
+        }
+      } else if (type === 'h') {
+        // 高さを変更 ➔ 幅・面積が連動
+        newH = parseFloat(sHInput.value);
+        if (newH > 0) {
+          newW = Math.round((w / h) * newH);
+          newArea = Math.round((newW * newH) / 100);
+          sWInput.value = newW;
+          sAInput.value = newArea;
+        }
+      } else if (type === 'area') {
+        // 面積を変更 ➔ アスペクト比を保って幅・高さが連動
+        newArea = parseFloat(sAInput.value);
+        if (newArea > 0) {
+          // 面積(cm2) ➔ mm2に換算
+          const areaMm2 = newArea * 100;
+          const aspect = w / h; // 縦横比
+          newW = Math.round(Math.sqrt(areaMm2 * aspect));
+          newH = Math.round(Math.sqrt(areaMm2 / aspect));
+          sWInput.value = newW;
+          sHInput.value = newH;
+        }
+      }
+
+      if (newW > 0 && newH > 0) {
+        resultScaledArea.value = `W ${newW}mm  H ${newH}mm\n${newArea || Math.round((newW * newH) / 100)}㎠`;
       } else {
-        scaledWInput.value = '';
         resultScaledArea.value = '';
       }
     }
