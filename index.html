@@ -142,6 +142,12 @@
       margin-bottom: 12px;
       text-align: right;
     }
+    .sub-note {
+      text-align: center;
+      font-size: 12px;
+      color: #666;
+      margin-top: 15px;
+    }
     
     @media (max-width: 720px) {
       .grid { flex-direction: column; }
@@ -163,13 +169,13 @@
         
         <div class="input-group">
           <label>幅 (W):</label>
-          <input type="number" id="width" placeholder="300" oninput="calculate()">
+          <input type="number" id="width" step="any" placeholder="300" oninput="calculate()">
           <span class="unit">mm</span>
         </div>
         
         <div class="input-group">
           <label>高さ (H):</label>
-          <input type="number" id="height" placeholder="150" oninput="calculate()">
+          <input type="number" id="height" step="any" placeholder="150" oninput="calculate()">
           <span class="unit">mm</span>
         </div>
 
@@ -188,19 +194,19 @@
         
         <div class="input-group">
           <label>幅 (W):</label>
-          <input type="number" id="scaledWidth" placeholder="元サイズ入力後に有効" oninput="onScaledInput('w')" onchange="onScaledChange('w')" disabled>
+          <input type="number" id="scaledWidth" step="any" placeholder="元サイズ入力後に有効" oninput="onScaledInput('w')" onchange="onScaledChange('w')" disabled>
           <span class="unit">mm</span>
         </div>
 
         <div class="input-group">
           <label>高さ (H):</label>
-          <input type="number" id="scaledHeight" placeholder="元サイズ入力後に有効" oninput="onScaledInput('h')" onchange="onScaledChange('h')" disabled>
+          <input type="number" id="scaledHeight" step="any" placeholder="元サイズ入力後に有効" oninput="onScaledInput('h')" onchange="onScaledChange('h')" disabled>
           <span class="unit">mm</span>
         </div>
 
         <div class="input-group">
           <label>面積:</label>
-          <input type="number" id="scaledAreaInput" placeholder="元サイズ入力後に有効" oninput="onScaledInput('area')" onchange="onScaledChange('area')" disabled>
+          <input type="number" id="scaledAreaInput" step="any" placeholder="元サイズ入力後に有効" oninput="onScaledInput('area')" onchange="onScaledChange('area')" disabled>
           <span class="unit">㎠</span>
         </div>
 
@@ -208,6 +214,11 @@
         <button class="button-scaled" onclick="copyToClipboard('resultScaled', 'msg2')">変更後のサイズをコピー</button>
         <div class="msg msg-scaled" id="msg2"></div>
       </div>
+    </div>
+
+    <!-- 下部の注意書き -->
+    <div class="sub-note">
+      ※等倍変更サイズを使用したい場合は元サイズに小数点第一位まで入力してください
     </div>
   </div>
 
@@ -231,7 +242,6 @@
         sH.disabled = false;
         sA.disabled = false;
 
-        // 左側が更新されたら右側をリセットして初期値をセット
         sW.value = w;
         sH.value = h;
         sA.value = area;
@@ -248,13 +258,11 @@
       }
     }
 
-    // タイピング中のリアルタイム計算（相手側の入力欄は上書きしない）
     function onScaledInput(type) {
       activeInputType = type;
       updateCalculatedValues(type, false);
     }
 
-    // 確定時（Enterまたはフォーカス外れ）に相手側入力欄も上書き更新
     function onScaledChange(type) {
       updateCalculatedValues(type, true);
     }
