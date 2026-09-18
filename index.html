@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <title>サイズ・面積計算ツール</title>
+  <title>サイズ・面積・双方向連動計算ツール</title>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -65,7 +65,7 @@
       align-items: center;
     }
     label {
-      width: 100px;
+      width: 110px;
       font-weight: bold;
       font-size: 14px;
       color: #4a4a4a;
@@ -202,6 +202,12 @@
         <div class="hint">どれか1つを変えると他が連動します</div>
         
         <div class="input-group">
+          <label>拡大縮小率:</label>
+          <input type="number" id="scaledPercent" step="0.001" placeholder="100" oninput="onScaledInput('percent')" onchange="onScaledChange('percent')" disabled>
+          <span class="unit">%</span>
+        </div>
+
+        <div class="input-group">
           <label>幅 (W):</label>
           <input type="number" id="scaledWidth" step="0.001" placeholder="元サイズ入力後に有効" oninput="onScaledInput('w')" onchange="onScaledChange('w')" disabled>
           <span class="unit">mm</span>
@@ -237,15 +243,12 @@
   </div>
 
   <script>
-    // 小数点第3位までの切り捨てフォーマット
     function formatDec(num) {
       if (isNaN(num) || num <= 0) return '';
-      // 浮動小数点誤差を防ぐため1000倍してfloor
       const truncated = Math.floor((num + 0.0000001) * 1000) / 1000;
-      return truncated.toFixed(3).replace(/\.?0+$/, ''); // 不要な末尾ゼロは非表示
+      return truncated.toFixed(3).replace(/\.?0+$/, '');
     }
 
-    // 整数四捨五入フォーマット
     function formatRound(num) {
       if (isNaN(num) || num <= 0) return '';
       return Math.round(num);
@@ -259,6 +262,7 @@
       const w = parseFloat(document.getElementById('width').value);
       const h = parseFloat(document.getElementById('height').value);
       
+      const sP = document.getElementById('scaledPercent');
       const sW = document.getElementById('scaledWidth');
       const sH = document.getElementById('scaledHeight');
       const sA = document.getElementById('scaledAreaInput');
@@ -266,15 +270,15 @@
       if (w > 0 && h > 0) {
         const rawArea = (w * h) / 100;
 
-        // 結果エリア（整数）
         document.getElementById('result').value = `W ${formatRound(w)}mm  H ${formatRound(h)}mm\n${formatRound(rawArea)}㎠`;
-        // 結果エリア（小数第3位）
         document.getElementById('resultDec').value = `W ${formatDec(w)}mm  H ${formatDec(h)}mm\n${formatDec(rawArea)}㎠`;
 
+        sP.disabled = false;
         sW.disabled = false;
         sH.disabled = false;
         sA.disabled = false;
 
+        sP.value = 100;
         sW.value = w;
         sH.value = h;
         sA.value = formatDec(rawArea);
@@ -286,9 +290,11 @@
         document.getElementById('resultDec').value = '';
         document.getElementById('resultScaled').value = '';
         document.getElementById('resultScaledDec').value = '';
+        sP.value = '';
         sW.value = '';
         sH.value = '';
         sA.value = '';
+        sP.disabled = true;
         sW.disabled = true;
         sH.disabled = true;
         sA.disabled = true;
@@ -307,20 +313,36 @@
       const w = parseFloat(document.getElementById('width').value);
       const h = parseFloat(document.getElementById('height').value);
       
+      const sPInput = document.getElementById('scaledPercent');
       const sWInput = document.getElementById('scaledWidth');
       const sHInput = document.getElementById('scaledHeight');
       const sAInput = document.getElementById('scaledAreaInput');
 
       if (!w || !h || w <= 0 || h <= 0) return;
 
-      let newW = 0, newH = 0, newArea = 0;
+      let newW = 0, newH = 0, newArea = 0, newPercent = 0;
 
-      if (type === 'w') {
+      if (type === 'percent') {
+        newPercent = parseFloat(sPInput.value);
+        if (newPercent > 0) {
+          const scale = newPercent / 100;
+          newW = w * scale;
+          newH = h * scale;
+          newArea = (newW * newH) / 100;
+          if (updateInputs) {
+            sWInput.value = formatDec(newW);
+            sHInput.value = formatDec(newH);
+            sAInput.value = formatDec(newArea);
+          }
+        }
+      } else if (type === 'w') {
         newW = parseFloat(sWInput.value);
         if (newW > 0) {
           newH = (h / w) * newW;
           newArea = (newW * newH) / 100;
+          newPercent = (newW / w) * 100;
           if (updateInputs) {
+            sPInput.value = formatDec(newPercent);
             sHInput.value = formatDec(newH);
             sAInput.value = formatDec(newArea);
           }
@@ -330,7 +352,9 @@
         if (newH > 0) {
           newW = (w / h) * newH;
           newArea = (newW * newH) / 100;
+          newPercent = (newH / h) * 100;
           if (updateInputs) {
+            sPInput.value = formatDec(newPercent);
             sWInput.value = formatDec(newW);
             sAInput.value = formatDec(newArea);
           }
@@ -342,7 +366,9 @@
           const aspect = w / h;
           newW = Math.sqrt(areaMm2 * aspect);
           newH = Math.sqrt(areaMm2 / aspect);
+          newPercent = (newW / w) * 100;
           if (updateInputs) {
+            sPInput.value = formatDec(newPercent);
             sWInput.value = formatDec(newW);
             sHInput.value = formatDec(newH);
           }
