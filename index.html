@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <title>サイズ・面積・双方向連動計算ツール</title>
+  <title>サイズ・面積計算ツール</title>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -94,10 +94,10 @@
     }
     textarea {
       width: 100%;
-      height: 60px;
-      margin-top: 15px;
-      font-size: 14px;
-      padding: 10px;
+      height: 54px;
+      margin-top: 10px;
+      font-size: 13px;
+      padding: 8px;
       border: 1px solid #dadce0;
       border-radius: 6px;
       background: #f8f9fa;
@@ -105,17 +105,21 @@
       resize: none;
       font-family: inherit;
     }
+    .button-group {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
     button {
-      width: 100%;
-      padding: 12px;
-      font-size: 14px;
+      flex: 1;
+      padding: 10px 6px;
+      font-size: 12px;
       font-weight: bold;
       background: #1a73e8;
       color: white;
       border: none;
       border-radius: 6px;
       cursor: pointer;
-      margin-top: 12px;
       transition: background 0.2s;
     }
     button:hover {
@@ -169,18 +173,23 @@
         
         <div class="input-group">
           <label>幅 (W):</label>
-          <input type="number" id="width" step="any" placeholder="300" oninput="calculate()">
+          <input type="number" id="width" step="0.001" placeholder="300.123" oninput="calculate()">
           <span class="unit">mm</span>
         </div>
         
         <div class="input-group">
           <label>高さ (H):</label>
-          <input type="number" id="height" step="any" placeholder="150" oninput="calculate()">
+          <input type="number" id="height" step="0.001" placeholder="150.456" oninput="calculate()">
           <span class="unit">mm</span>
         </div>
 
-        <textarea id="result" readonly></textarea>
-        <button onclick="copyToClipboard('result', 'msg1')">元サイズをコピー</button>
+        <textarea id="result" readonly placeholder="小数点なし（四捨五入）"></textarea>
+        <textarea id="resultDec" readonly placeholder="小数点第3位まで表示"></textarea>
+
+        <div class="button-group">
+          <button onclick="copyText(getVal('result'), 'msg1')">端数なしコピー</button>
+          <button onclick="copyText(getVal('resultDec'), 'msg1')">小数第3位コピー</button>
+        </div>
         <div class="msg msg-base" id="msg1"></div>
       </div>
 
@@ -194,49 +203,73 @@
         
         <div class="input-group">
           <label>幅 (W):</label>
-          <input type="number" id="scaledWidth" step="any" placeholder="元サイズ入力後に有効" oninput="onScaledInput('w')" onchange="onScaledChange('w')" disabled>
+          <input type="number" id="scaledWidth" step="0.001" placeholder="元サイズ入力後に有効" oninput="onScaledInput('w')" onchange="onScaledChange('w')" disabled>
           <span class="unit">mm</span>
         </div>
 
         <div class="input-group">
           <label>高さ (H):</label>
-          <input type="number" id="scaledHeight" step="any" placeholder="元サイズ入力後に有効" oninput="onScaledInput('h')" onchange="onScaledChange('h')" disabled>
+          <input type="number" id="scaledHeight" step="0.001" placeholder="元サイズ入力後に有効" oninput="onScaledInput('h')" onchange="onScaledChange('h')" disabled>
           <span class="unit">mm</span>
         </div>
 
         <div class="input-group">
           <label>面積:</label>
-          <input type="number" id="scaledAreaInput" step="any" placeholder="元サイズ入力後に有効" oninput="onScaledInput('area')" onchange="onScaledChange('area')" disabled>
+          <input type="number" id="scaledAreaInput" step="0.001" placeholder="元サイズ入力後に有効" oninput="onScaledInput('area')" onchange="onScaledChange('area')" disabled>
           <span class="unit">㎠</span>
         </div>
 
-        <textarea id="resultScaled" readonly></textarea>
-        <button class="button-scaled" onclick="copyToClipboard('resultScaled', 'msg2')">変更後のサイズをコピー</button>
+        <textarea id="resultScaled" readonly placeholder="小数点なし（四捨五入）"></textarea>
+        <textarea id="resultScaledDec" readonly placeholder="小数点第3位まで表示"></textarea>
+
+        <div class="button-group">
+          <button class="button-scaled" onclick="copyText(getVal('resultScaled'), 'msg2')">端数なしコピー</button>
+          <button class="button-scaled" onclick="copyText(getVal('resultScaledDec'), 'msg2')">小数第3位コピー</button>
+        </div>
         <div class="msg msg-scaled" id="msg2"></div>
       </div>
     </div>
 
     <!-- 下部の注意書き -->
     <div class="sub-note">
-      ※等倍変更サイズを使用したい場合は元サイズに小数点第一位まで入力してください
+      ※精度の高い等倍計算を行いたい場合は、元サイズを小数点第3位まで入力してください
     </div>
   </div>
 
   <script>
-    let activeInputType = null;
+    // 小数点第3位までの切り捨てフォーマット
+    function formatDec(num) {
+      if (isNaN(num) || num <= 0) return '';
+      // 浮動小数点誤差を防ぐため1000倍してfloor
+      const truncated = Math.floor((num + 0.0000001) * 1000) / 1000;
+      return truncated.toFixed(3).replace(/\.?0+$/, ''); // 不要な末尾ゼロは非表示
+    }
+
+    // 整数四捨五入フォーマット
+    function formatRound(num) {
+      if (isNaN(num) || num <= 0) return '';
+      return Math.round(num);
+    }
+
+    function getVal(id) {
+      return document.getElementById(id).value;
+    }
 
     function calculate() {
       const w = parseFloat(document.getElementById('width').value);
       const h = parseFloat(document.getElementById('height').value);
-      const resultArea = document.getElementById('result');
       
       const sW = document.getElementById('scaledWidth');
       const sH = document.getElementById('scaledHeight');
       const sA = document.getElementById('scaledAreaInput');
 
       if (w > 0 && h > 0) {
-        const area = Math.round((w * h) / 100);
-        resultArea.value = `W ${w}mm  H ${h}mm\n${area}㎠`;
+        const rawArea = (w * h) / 100;
+
+        // 結果エリア（整数）
+        document.getElementById('result').value = `W ${formatRound(w)}mm  H ${formatRound(h)}mm\n${formatRound(rawArea)}㎠`;
+        // 結果エリア（小数第3位）
+        document.getElementById('resultDec').value = `W ${formatDec(w)}mm  H ${formatDec(h)}mm\n${formatDec(rawArea)}㎠`;
 
         sW.disabled = false;
         sH.disabled = false;
@@ -244,14 +277,18 @@
 
         sW.value = w;
         sH.value = h;
-        sA.value = area;
-        document.getElementById('resultScaled').value = `W ${w}mm  H ${h}mm\n${area}㎠`;
+        sA.value = formatDec(rawArea);
+
+        document.getElementById('resultScaled').value = `W ${formatRound(w)}mm  H ${formatRound(h)}mm\n${formatRound(rawArea)}㎠`;
+        document.getElementById('resultScaledDec').value = `W ${formatDec(w)}mm  H ${formatDec(h)}mm\n${formatDec(rawArea)}㎠`;
       } else {
-        resultArea.value = '';
+        document.getElementById('result').value = '';
+        document.getElementById('resultDec').value = '';
+        document.getElementById('resultScaled').value = '';
+        document.getElementById('resultScaledDec').value = '';
         sW.value = '';
         sH.value = '';
         sA.value = '';
-        document.getElementById('resultScaled').value = '';
         sW.disabled = true;
         sH.disabled = true;
         sA.disabled = true;
@@ -259,7 +296,6 @@
     }
 
     function onScaledInput(type) {
-      activeInputType = type;
       updateCalculatedValues(type, false);
     }
 
@@ -274,7 +310,6 @@
       const sWInput = document.getElementById('scaledWidth');
       const sHInput = document.getElementById('scaledHeight');
       const sAInput = document.getElementById('scaledAreaInput');
-      const resultScaledArea = document.getElementById('resultScaled');
 
       if (!w || !h || w <= 0 || h <= 0) return;
 
@@ -283,21 +318,21 @@
       if (type === 'w') {
         newW = parseFloat(sWInput.value);
         if (newW > 0) {
-          newH = Math.round((h / w) * newW);
-          newArea = Math.round((newW * newH) / 100);
+          newH = (h / w) * newW;
+          newArea = (newW * newH) / 100;
           if (updateInputs) {
-            sHInput.value = newH;
-            sAInput.value = newArea;
+            sHInput.value = formatDec(newH);
+            sAInput.value = formatDec(newArea);
           }
         }
       } else if (type === 'h') {
         newH = parseFloat(sHInput.value);
         if (newH > 0) {
-          newW = Math.round((w / h) * newH);
-          newArea = Math.round((newW * newH) / 100);
+          newW = (w / h) * newH;
+          newArea = (newW * newH) / 100;
           if (updateInputs) {
-            sWInput.value = newW;
-            sAInput.value = newArea;
+            sWInput.value = formatDec(newW);
+            sAInput.value = formatDec(newArea);
           }
         }
       } else if (type === 'area') {
@@ -305,27 +340,27 @@
         if (newArea > 0) {
           const areaMm2 = newArea * 100;
           const aspect = w / h;
-          newW = Math.round(Math.sqrt(areaMm2 * aspect));
-          newH = Math.round(Math.sqrt(areaMm2 / aspect));
+          newW = Math.sqrt(areaMm2 * aspect);
+          newH = Math.sqrt(areaMm2 / aspect);
           if (updateInputs) {
-            sWInput.value = newW;
-            sHInput.value = newH;
+            sWInput.value = formatDec(newW);
+            sHInput.value = formatDec(newH);
           }
         }
       }
 
       if (newW > 0 && newH > 0) {
-        resultScaledArea.value = `W ${newW}mm  H ${newH}mm\n${newArea || Math.round((newW * newH) / 100)}㎠`;
+        document.getElementById('resultScaled').value = `W ${formatRound(newW)}mm  H ${formatRound(newH)}mm\n${formatRound(newArea)}㎠`;
+        document.getElementById('resultScaledDec').value = `W ${formatDec(newW)}mm  H ${formatDec(newH)}mm\n${formatDec(newArea)}㎠`;
       } else {
-        resultScaledArea.value = '';
+        document.getElementById('resultScaled').value = '';
+        document.getElementById('resultScaledDec').value = '';
       }
     }
 
-    function copyToClipboard(targetId, msgId) {
-      const target = document.getElementById(targetId);
-      if (!target.value) return;
-
-      navigator.clipboard.writeText(target.value).then(() => {
+    function copyText(text, msgId) {
+      if (!text) return;
+      navigator.clipboard.writeText(text).then(() => {
         const msg = document.getElementById(msgId);
         msg.textContent = 'コピーしました！Illustratorで貼り付けられます。';
         setTimeout(() => msg.textContent = '', 3000);
