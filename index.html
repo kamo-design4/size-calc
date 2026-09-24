@@ -94,8 +94,8 @@
     }
     textarea {
       width: 100%;
-      height: 54px;
-      margin-top: 10px;
+      height: 52px;
+      margin-top: 8px;
       font-size: 13px;
       padding: 8px;
       border: 1px solid #dadce0;
@@ -127,13 +127,24 @@
     }
     .button-scaled {
       background: #34a853;
+      width: 100%;
+      padding: 10px;
+      font-size: 13px;
     }
     .button-scaled:hover {
       background: #2d8e47;
     }
+    .button-sub {
+      background: #5f6368;
+      font-size: 11px;
+      padding: 6px;
+    }
+    .button-sub:hover {
+      background: #45474a;
+    }
     .msg {
       font-size: 12px;
-      margin-top: 8px;
+      margin-top: 6px;
       text-align: center;
       height: 16px;
       font-weight: bold;
@@ -153,6 +164,21 @@
       margin-top: 15px;
     }
     
+    /* 四捨五入用サブエリアのスタイル */
+    .sub-box {
+      margin-top: 15px;
+      padding: 12px;
+      background: #f8f9fa;
+      border: 1px dashed #ccc;
+      border-radius: 8px;
+    }
+    .sub-box-title {
+      font-size: 11px;
+      font-weight: bold;
+      color: #70757a;
+      margin-bottom: 4px;
+    }
+
     @media (max-width: 720px) {
       .grid { flex-direction: column; }
     }
@@ -225,13 +251,17 @@
           <span class="unit">㎠</span>
         </div>
 
-        <textarea id="resultScaled" readonly placeholder="小数点なし（四捨五入）"></textarea>
+        <!-- メイン：小数第3位 -->
         <textarea id="resultScaledDec" readonly placeholder="小数点第3位まで表示"></textarea>
-
-        <div class="button-group">
-          <button class="button-scaled" onclick="copyText(getVal('resultScaled'), 'msg2')">端数なしコピー</button>
-          <button class="button-scaled" onclick="copyText(getVal('resultScaledDec'), 'msg2')">小数第3位コピー</button>
+        <button class="button-scaled" style="margin-top: 8px;" onclick="copyText(getVal('resultScaledDec'), 'msg2')">変更後のサイズをコピー（小数第3位）</button>
+        
+        <!-- サブ：四捨五入（参考表示枠） -->
+        <div class="sub-box">
+          <div class="sub-box-title">【参考】四捨五入（整数表示）</div>
+          <textarea id="resultScaled" readonly placeholder="四捨五入結果" style="height: 44px; margin-top: 0;"></textarea>
+          <button class="button-sub" style="margin-top: 6px; width: 100%;" onclick="copyText(getVal('resultScaled'), 'msg2')">四捨五入結果をコピー</button>
         </div>
+
         <div class="msg msg-scaled" id="msg2"></div>
       </div>
     </div>
