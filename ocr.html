@@ -281,3 +281,310 @@
           <input type="number" id="scaledHeight" step="0.001" placeholder="元サイズ入力後に有効" oninput="onScaledInput('h')" onchange="onScaledChange('h')" disabled>
           <span class="unit">mm</span>
         </div>
+
+        <div class="input-group">
+          <label>面積:</label>
+          <input type="number" id="scaledAreaInput" step="0.001" placeholder="元サイズ入力後に有効" oninput="onScaledInput('area')" onchange="onScaledChange('area')" disabled>
+          <span class="unit">㎠</span>
+        </div>
+
+        <!-- メイン：小数第3位 -->
+        <textarea id="resultScaledDec" readonly placeholder="小数点第3位まで表示"></textarea>
+        <button class="button-scaled" style="margin-top: 8px;" onclick="copyText(getVal('resultScaledDec'), 'msg2')">変更後のサイズをコピー（小数第3位）</button>
+        
+        <!-- サブ：四捨五入（参考表示枠） -->
+        <div class="sub-box">
+          <div class="sub-box-title">【参考】四捨五入（整数表示）</div>
+          <textarea id="resultScaled" readonly placeholder="四捨五入結果" style="height: 44px; margin-top: 0;"></textarea>
+          <button class="button-sub" style="margin-top: 6px; width: 100%;" onclick="copyText(getVal('resultScaled'), 'msg2')">四捨五入結果をコピー</button>
+        </div>
+
+        <div class="msg msg-scaled" id="msg2"></div>
+      </div>
+    </div>
+
+    <!-- 下部の注意書き -->
+    <div class="sub-note">
+      ※精度の高い等倍計算を行いたい場合は、元サイズを小数点第3位まで入力してください
+    </div>
+  </div>
+
+  <script>
+    function formatDec(num) {
+      if (isNaN(num) || num <= 0) return '';
+      const truncated = Math.floor((num + 0.0000001) * 1000) / 1000;
+      return truncated.toFixed(3).replace(/\.?0+$/, '');
+    }
+
+    function formatRound(num) {
+      if (isNaN(num) || num <= 0) return '';
+      return Math.round(num);
+    }
+
+    function getVal(id) {
+      return document.getElementById(id).value;
+    }
+
+    function calculate() {
+      const w = parseFloat(document.getElementById('width').value);
+      const h = parseFloat(document.getElementById('height').value);
+      
+      const sP = document.getElementById('scaledPercent');
+      const sW = document.getElementById('scaledWidth');
+      const sH = document.getElementById('scaledHeight');
+      const sA = document.getElementById('scaledAreaInput');
+
+      if (w > 0 && h > 0) {
+        const rawArea = (w * h) / 100;
+
+        document.getElementById('result').value = `W ${formatRound(w)}mm  H ${formatRound(h)}mm\n${formatRound(rawArea)}㎠`;
+        document.getElementById('resultDec').value = `W ${formatDec(w)}mm  H ${formatDec(h)}mm\n${formatDec(rawArea)}㎠`;
+
+        sP.disabled = false;
+        sW.disabled = false;
+        sH.disabled = false;
+        sA.disabled = false;
+
+        sP.value = 100;
+        sW.value = w;
+        sH.value = h;
+        sA.value = formatDec(rawArea);
+
+        document.getElementById('resultScaled').value = `W ${formatRound(w)}mm  H ${formatRound(h)}mm\n${formatRound(rawArea)}㎠`;
+        document.getElementById('resultScaledDec').value = `W ${formatDec(w)}mm  H ${formatDec(h)}mm\n${formatDec(rawArea)}㎠`;
+      } else {
+        document.getElementById('result').value = '';
+        document.getElementById('resultDec').value = '';
+        document.getElementById('resultScaled').value = '';
+        document.getElementById('resultScaledDec').value = '';
+        sP.value = '';
+        sW.value = '';
+        sH.value = '';
+        sA.value = '';
+        sP.disabled = true;
+        sW.disabled = true;
+        sH.disabled = true;
+        sA.disabled = true;
+      }
+    }
+
+    function onScaledInput(type) {
+      updateCalculatedValues(type, false);
+    }
+
+    function onScaledChange(type) {
+      updateCalculatedValues(type, true);
+    }
+
+    function updateCalculatedValues(type, updateInputs) {
+      const w = parseFloat(document.getElementById('width').value);
+      const h = parseFloat(document.getElementById('height').value);
+      
+      const sPInput = document.getElementById('scaledPercent');
+      const sWInput = document.getElementById('scaledWidth');
+      const sHInput = document.getElementById('scaledHeight');
+      const sAInput = document.getElementById('scaledAreaInput');
+
+      if (!w || !h || w <= 0 || h <= 0) return;
+
+      let newW = 0, newH = 0, newArea = 0, newPercent = 0;
+
+      if (type === 'percent') {
+        newPercent = parseFloat(sPInput.value);
+        if (newPercent > 0) {
+          const scale = newPercent / 100;
+          newW = w * scale;
+          newH = h * scale;
+          newArea = (newW * newH) / 100;
+          if (updateInputs) {
+            sWInput.value = formatDec(newW);
+            sHInput.value = formatDec(newH);
+            sAInput.value = formatDec(newArea);
+          }
+        }
+      } else if (type === 'w') {
+        newW = parseFloat(sWInput.value);
+        if (newW > 0) {
+          newH = (h / w) * newW;
+          newArea = (newW * newH) / 100;
+          newPercent = (newW / w) * 100;
+          if (updateInputs) {
+            sPInput.value = formatDec(newPercent);
+            sHInput.value = formatDec(newH);
+            sAInput.value = formatDec(newArea);
+          }
+        }
+      } else if (type === 'h') {
+        newH = parseFloat(sHInput.value);
+        if (newH > 0) {
+          newW = (w / h) * newH;
+          newArea = (newW * newH) / 100;
+          newPercent = (newH / h) * 100;
+          if (updateInputs) {
+            sPInput.value = formatDec(newPercent);
+            sWInput.value = formatDec(newW);
+            sAInput.value = formatDec(newArea);
+          }
+        }
+      } else if (type === 'area') {
+        newArea = parseFloat(sAInput.value);
+        if (newArea > 0) {
+          const areaMm2 = newArea * 100;
+          const aspect = w / h;
+          newW = Math.sqrt(areaMm2 * aspect);
+          newH = Math.sqrt(areaMm2 / aspect);
+          newPercent = (newW / w) * 100;
+          if (updateInputs) {
+            sPInput.value = formatDec(newPercent);
+            sWInput.value = formatDec(newW);
+            sHInput.value = formatDec(newH);
+          }
+        }
+      }
+
+      if (newW > 0 && newH > 0) {
+        document.getElementById('resultScaled').value = `W ${formatRound(newW)}mm  H ${formatRound(newH)}mm\n${formatRound(newArea)}㎠`;
+        document.getElementById('resultScaledDec').value = `W ${formatDec(newW)}mm  H ${formatDec(newH)}mm\n${formatDec(newArea)}㎠`;
+      } else {
+        document.getElementById('resultScaled').value = '';
+        document.getElementById('resultScaledDec').value = '';
+      }
+    }
+
+    function copyText(text, msgId) {
+      if (!text) return;
+      navigator.clipboard.writeText(text).then(() => {
+        const msg = document.getElementById(msgId);
+        msg.textContent = 'コピーしました！Illustratorで貼り付けられます。';
+        setTimeout(() => msg.textContent = '', 3000);
+      });
+    }
+
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error || new Error('画像読み込み失敗'));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function loadImageElement(src) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error('画像デコード失敗'));
+        img.src = src;
+      });
+    }
+
+    function updateThumbnailFromDataUrl(dataUrl) {
+      const box = document.getElementById('thumbnailBox');
+      const img = document.getElementById('thumbnailImg');
+      const info = document.getElementById('thumbnailInfo');
+
+      img.onload = () => {
+        info.textContent = `${img.naturalWidth} × ${img.naturalHeight}px`;
+      };
+      img.src = dataUrl;
+      box.style.display = 'block';
+    }
+
+    // OCR用に画像を拡大・高コントラスト化する前処理
+    async function preprocessImageForOcr(loadedImg) {
+      const scale = 2;
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(loadedImg.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(loadedImg.naturalHeight * scale));
+
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.filter = 'grayscale(100%) contrast(150%)';
+      ctx.drawImage(loadedImg, 0, 0, canvas.width, canvas.height);
+
+      return new Promise((resolve) => {
+        canvas.toBlob((blob) => resolve(blob || canvas.toDataURL('image/png')), 'image/png');
+      });
+    }
+
+    // OCRテキストから W...mm / H...mm を抽出（F0015 等の別行は無視）
+    function parseWhFromText(rawText) {
+      const normalized = (rawText || '').replace(/\u3000/g, ' ');
+      const wMatch = normalized.match(/\bW\s*[:：]?\s*(\d+(?:\.\d+)?)\s*mm/i) ||
+                     normalized.match(/W\s*[:：]?\s*(\d+(?:\.\d+)?)\s*mm/i);
+      const hMatch = normalized.match(/\bH\s*[:：]?\s*(\d+(?:\.\d+)?)\s*mm/i) ||
+                     normalized.match(/H\s*[:：]?\s*(\d+(?:\.\d+)?)\s*mm/i);
+
+      const wVal = wMatch ? parseFloat(wMatch[1]) : NaN;
+      const hVal = hMatch ? parseFloat(hMatch[1]) : NaN;
+
+      if (!Number.isFinite(wVal) || !Number.isFinite(hVal) || wVal <= 0 || hVal <= 0) {
+        return null;
+      }
+      return { w: wVal, h: hVal };
+    }
+
+    let isOcrRunning = false;
+
+    document.addEventListener('paste', async (event) => {
+      const items = event.clipboardData?.items;
+      if (!items) return;
+
+      let imageFile = null;
+      for (const item of items) {
+        if (item.type && item.type.startsWith('image/')) {
+          imageFile = item.getAsFile();
+          break;
+        }
+      }
+
+      if (!imageFile) return;
+
+      event.preventDefault();
+      const msg = document.getElementById('msg1');
+
+      if (isOcrRunning) {
+        msg.textContent = '現在ほかの画像を読み取り中です…';
+        return;
+      }
+
+      isOcrRunning = true;
+      msg.textContent = '画像からW/Hサイズを読み取り中…';
+
+      try {
+        const dataUrl = await readFileAsDataUrl(imageFile);
+        updateThumbnailFromDataUrl(dataUrl);
+
+        const loadedImg = await loadImageElement(dataUrl);
+        const ocrInput = await preprocessImageForOcr(loadedImg);
+        const { data } = await Tesseract.recognize(ocrInput, 'eng');
+        const parsed = parseWhFromText(data.text);
+
+        if (!parsed) {
+          msg.textContent = 'W/Hのサイズ表記を読み取れませんでした。手入力してください。';
+          setTimeout(() => {
+            if (msg.textContent.startsWith('W/Hのサイズ表記')) msg.textContent = '';
+          }, 4000);
+          return;
+        }
+
+        document.getElementById('width').value = parsed.w;
+        document.getElementById('height').value = parsed.h;
+        calculate();
+
+        msg.textContent = `読取完了：W ${parsed.w}mm / H ${parsed.h}mm を反映しました`;
+        setTimeout(() => {
+          if (msg.textContent.startsWith('読取完了：')) msg.textContent = '';
+        }, 3500);
+      } catch (err) {
+        console.error(err);
+        msg.textContent = '画像読み取り中にエラーが発生しました。';
+      } finally {
+        isOcrRunning = false;
+      }
+    });
+  </script>
+
+</body>
+</html>
