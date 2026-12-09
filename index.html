@@ -105,6 +105,9 @@
       resize: none;
       font-family: inherit;
     }
+    .textarea-wh {
+      height: 36px;
+    }
     .button-group {
       display: flex;
       gap: 8px;
@@ -146,7 +149,7 @@
       font-size: 12px;
       margin-top: 6px;
       text-align: center;
-      height: 16px;
+      min-height: 16px;
       font-weight: bold;
     }
     .msg-base { color: #1a73e8; }
@@ -163,8 +166,35 @@
       color: #666;
       margin-top: 15px;
     }
+
+    /* ペースト画像サムネイル枠 */
+    .thumbnail-box {
+      margin-bottom: 12px;
+      padding: 8px;
+      border: 1px dashed #dadce0;
+      border-radius: 6px;
+      background: #f8f9fa;
+      display: none;
+      text-align: center;
+    }
+    .thumbnail-header {
+      font-size: 11px;
+      color: #5f6368;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .thumbnail-box img {
+      max-width: 100%;
+      max-height: 110px;
+      object-fit: contain;
+      border-radius: 4px;
+      background: white;
+      border: 1px solid #e0e0e0;
+    }
     
-    /* 四捨五入用サブエリアのスタイル */
+    /* 四捨五入・W/Hのみ用サブエリアのスタイル */
     .sub-box {
       margin-top: 15px;
       padding: 12px;
@@ -183,18 +213,28 @@
       .grid { flex-direction: column; }
     }
   </style>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
 <body>
 
   <div class="container">
-    <h2>サイズ・面積・等倍変更ツール</h2>
+    <h2>サイズ・面積・双方向連動計算ツール</h2>
 
     <div class="grid">
       <!-- 左側：基本入力 -->
       <div class="card">
         <div class="card-title">
-          <span>元サイズ（手入力）</span>
+          <span>元サイズ（手入力 / 画像貼付）</span>
           <span class="badge">基本</span>
+        </div>
+        <div class="hint">画面上で画像を Ctrl+V すると W/H を自動入力します</div>
+
+        <div class="thumbnail-box" id="thumbnailBox">
+          <div class="thumbnail-header">
+            <span>貼付中の画像プレビュー</span>
+            <span id="thumbnailInfo"></span>
+          </div>
+          <img id="thumbnailImg" alt="貼付画像のサムネイル">
         </div>
         
         <div class="input-group">
@@ -209,13 +249,24 @@
           <span class="unit">mm</span>
         </div>
 
-        <textarea id="result" readonly placeholder="小数点なし（四捨五入）"></textarea>
-        <textarea id="resultDec" readonly placeholder="小数点第3位まで表示"></textarea>
+        <textarea id="result" readonly placeholder="小数点なし（四捨五入・面積あり）"></textarea>
+        <textarea id="resultDec" readonly placeholder="小数点第3位まで表示（面積あり）"></textarea>
 
         <div class="button-group">
           <button onclick="copyText(getVal('result'), 'msg1')">端数なしコピー</button>
           <button onclick="copyText(getVal('resultDec'), 'msg1')">小数第3位コピー</button>
         </div>
+
+        <div class="sub-box">
+          <div class="sub-box-title">【W・Hのみ（面積なし）】</div>
+          <textarea id="resultWhDec" class="textarea-wh" readonly placeholder="小数第3位（W・Hのみ）" style="margin-top: 0;"></textarea>
+          <textarea id="resultWhRound" class="textarea-wh" readonly placeholder="四捨五入（W・Hのみ）"></textarea>
+          <div class="button-group" style="margin-top: 6px;">
+            <button class="button-sub" onclick="copyText(getVal('resultWhDec'), 'msg1')">W/Hのみ（第3位）コピー</button>
+            <button class="button-sub" onclick="copyText(getVal('resultWhRound'), 'msg1')">W/Hのみ（四捨五入）コピー</button>
+          </div>
+        </div>
+
         <div class="msg msg-base" id="msg1"></div>
       </div>
 
@@ -252,14 +303,25 @@
         </div>
 
         <!-- メイン：小数第3位 -->
-        <textarea id="resultScaledDec" readonly placeholder="小数点第3位まで表示"></textarea>
+        <textarea id="resultScaledDec" readonly placeholder="小数点第3位まで表示（面積あり）"></textarea>
         <button class="button-scaled" style="margin-top: 8px;" onclick="copyText(getVal('resultScaledDec'), 'msg2')">変更後のサイズをコピー（小数第3位）</button>
         
         <!-- サブ：四捨五入（参考表示枠） -->
         <div class="sub-box">
           <div class="sub-box-title">【参考】四捨五入（整数表示）</div>
-          <textarea id="resultScaled" readonly placeholder="四捨五入結果" style="height: 44px; margin-top: 0;"></textarea>
+          <textarea id="resultScaled" readonly placeholder="四捨五入結果（面積あり）" style="height: 44px; margin-top: 0;"></textarea>
           <button class="button-sub" style="margin-top: 6px; width: 100%;" onclick="copyText(getVal('resultScaled'), 'msg2')">四捨五入結果をコピー</button>
+        </div>
+
+        <!-- サブ：変更後のW・Hのみ（面積なし） -->
+        <div class="sub-box">
+          <div class="sub-box-title">【変更後】W・Hのみ（面積なし）</div>
+          <textarea id="resultScaledWhDec" class="textarea-wh" readonly placeholder="小数第3位（W・Hのみ）" style="margin-top: 0;"></textarea>
+          <textarea id="resultScaledWhRound" class="textarea-wh" readonly placeholder="四捨五入（W・Hのみ）"></textarea>
+          <div class="button-group" style="margin-top: 6px;">
+            <button class="button-sub" onclick="copyText(getVal('resultScaledWhDec'), 'msg2')">変更後W/H（第3位）コピー</button>
+            <button class="button-sub" onclick="copyText(getVal('resultScaledWhRound'), 'msg2')">変更後W/H（四捨五入）コピー</button>
+          </div>
         </div>
 
         <div class="msg msg-scaled" id="msg2"></div>
@@ -284,6 +346,14 @@
       return Math.round(num);
     }
 
+    function formatWhDec(w, h) {
+      return `W ${formatDec(w)}mm  H ${formatDec(h)}mm`;
+    }
+
+    function formatWhRound(w, h) {
+      return `W ${formatRound(w)}mm  H ${formatRound(h)}mm`;
+    }
+
     function getVal(id) {
       return document.getElementById(id).value;
     }
@@ -302,6 +372,8 @@
 
         document.getElementById('result').value = `W ${formatRound(w)}mm  H ${formatRound(h)}mm\n${formatRound(rawArea)}㎠`;
         document.getElementById('resultDec').value = `W ${formatDec(w)}mm  H ${formatDec(h)}mm\n${formatDec(rawArea)}㎠`;
+        document.getElementById('resultWhDec').value = formatWhDec(w, h);
+        document.getElementById('resultWhRound').value = formatWhRound(w, h);
 
         sP.disabled = false;
         sW.disabled = false;
@@ -315,11 +387,17 @@
 
         document.getElementById('resultScaled').value = `W ${formatRound(w)}mm  H ${formatRound(h)}mm\n${formatRound(rawArea)}㎠`;
         document.getElementById('resultScaledDec').value = `W ${formatDec(w)}mm  H ${formatDec(h)}mm\n${formatDec(rawArea)}㎠`;
+        document.getElementById('resultScaledWhDec').value = formatWhDec(w, h);
+        document.getElementById('resultScaledWhRound').value = formatWhRound(w, h);
       } else {
         document.getElementById('result').value = '';
         document.getElementById('resultDec').value = '';
+        document.getElementById('resultWhDec').value = '';
+        document.getElementById('resultWhRound').value = '';
         document.getElementById('resultScaled').value = '';
         document.getElementById('resultScaledDec').value = '';
+        document.getElementById('resultScaledWhDec').value = '';
+        document.getElementById('resultScaledWhRound').value = '';
         sP.value = '';
         sW.value = '';
         sH.value = '';
@@ -408,9 +486,13 @@
       if (newW > 0 && newH > 0) {
         document.getElementById('resultScaled').value = `W ${formatRound(newW)}mm  H ${formatRound(newH)}mm\n${formatRound(newArea)}㎠`;
         document.getElementById('resultScaledDec').value = `W ${formatDec(newW)}mm  H ${formatDec(newH)}mm\n${formatDec(newArea)}㎠`;
+        document.getElementById('resultScaledWhDec').value = formatWhDec(newW, newH);
+        document.getElementById('resultScaledWhRound').value = formatWhRound(newW, newH);
       } else {
         document.getElementById('resultScaled').value = '';
         document.getElementById('resultScaledDec').value = '';
+        document.getElementById('resultScaledWhDec').value = '';
+        document.getElementById('resultScaledWhRound').value = '';
       }
     }
 
@@ -422,6 +504,137 @@
         setTimeout(() => msg.textContent = '', 3000);
       });
     }
+
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error || new Error('画像読み込み失敗'));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function loadImageElement(src) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error('画像デコード失敗'));
+        img.src = src;
+      });
+    }
+
+    function updateThumbnailFromDataUrl(dataUrl) {
+      const box = document.getElementById('thumbnailBox');
+      const img = document.getElementById('thumbnailImg');
+      const info = document.getElementById('thumbnailInfo');
+
+      img.onload = () => {
+        info.textContent = `${img.naturalWidth} × ${img.naturalHeight}px`;
+      };
+      img.src = dataUrl;
+      box.style.display = 'block';
+    }
+
+    // OCR用に画像を拡大・高コントラスト化する前処理
+    async function preprocessImageForOcr(loadedImg) {
+      const scale = 2;
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(loadedImg.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(loadedImg.naturalHeight * scale));
+
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.filter = 'grayscale(100%) contrast(150%)';
+      ctx.drawImage(loadedImg, 0, 0, canvas.width, canvas.height);
+
+      return new Promise((resolve) => {
+        canvas.toBlob((blob) => resolve(blob || canvas.toDataURL('image/png')), 'image/png');
+      });
+    }
+
+    // OCRテキストから W / H の数値を抽出（mmの欠け・間に図形が入るケースにも対応）
+    function parseWhFromText(rawText) {
+      const normalized = (rawText || '')
+        .replace(/\u3000/g, ' ')
+        .replace(/[|｜]/g, ' ');
+
+      const wMatch =
+        normalized.match(/(?:^|[\s:：])W\s*[:：\-—]?\s*(\d+(?:\.\d+)?)(?=\s*(?:m{1,2}|$|\r|\n|[^0-9.]))/im) ||
+        normalized.match(/W\s*[:：\-—]?\s*(\d+(?:\.\d+)?)/i);
+
+      const hMatch =
+        normalized.match(/(?:^|[\s:：])H\s*[:：\-—]?\s*(\d+(?:\.\d+)?)(?=\s*(?:m{1,2}|$|\r|\n|[^0-9.]))/im) ||
+        normalized.match(/H\s*[:：\-—]?\s*(\d+(?:\.\d+)?)/i);
+
+      const wVal = wMatch ? parseFloat(wMatch[1]) : NaN;
+      const hVal = hMatch ? parseFloat(hMatch[1]) : NaN;
+
+      if (!Number.isFinite(wVal) || !Number.isFinite(hVal) || wVal <= 0 || hVal <= 0) {
+        return null;
+      }
+      return { w: wVal, h: hVal };
+    }
+
+    let isOcrRunning = false;
+
+    document.addEventListener('paste', async (event) => {
+      const items = event.clipboardData?.items;
+      if (!items) return;
+
+      let imageFile = null;
+      for (const item of items) {
+        if (item.type && item.type.startsWith('image/')) {
+          imageFile = item.getAsFile();
+          break;
+        }
+      }
+
+      if (!imageFile) return;
+
+      event.preventDefault();
+      const msg = document.getElementById('msg1');
+
+      if (isOcrRunning) {
+        msg.textContent = '現在ほかの画像を読み取り中です…';
+        return;
+      }
+
+      isOcrRunning = true;
+      msg.textContent = '画像からW/Hサイズを読み取り中…';
+
+      try {
+        const dataUrl = await readFileAsDataUrl(imageFile);
+        updateThumbnailFromDataUrl(dataUrl);
+
+        const loadedImg = await loadImageElement(dataUrl);
+        const ocrInput = await preprocessImageForOcr(loadedImg);
+        const { data } = await Tesseract.recognize(ocrInput, 'eng');
+        const parsed = parseWhFromText(data.text);
+
+        if (!parsed) {
+          msg.textContent = 'W/Hのサイズ表記を読み取れませんでした。手入力してください。';
+          setTimeout(() => {
+            if (msg.textContent.startsWith('W/Hのサイズ表記')) msg.textContent = '';
+          }, 4000);
+          return;
+        }
+
+        document.getElementById('width').value = parsed.w;
+        document.getElementById('height').value = parsed.h;
+        calculate();
+
+        msg.textContent = `読取完了：W ${parsed.w}mm / H ${parsed.h}mm を反映しました`;
+        setTimeout(() => {
+          if (msg.textContent.startsWith('読取完了：')) msg.textContent = '';
+        }, 3500);
+      } catch (err) {
+        console.error(err);
+        msg.textContent = '画像読み取り中にエラーが発生しました。';
+      } finally {
+        isOcrRunning = false;
+      }
+    });
   </script>
 
 </body>
