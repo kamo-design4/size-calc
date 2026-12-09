@@ -163,6 +163,33 @@
       color: #666;
       margin-top: 15px;
     }
+
+    /* ペースト画像サムネイル枠 */
+    .thumbnail-box {
+      margin-bottom: 12px;
+      padding: 8px;
+      border: 1px dashed #dadce0;
+      border-radius: 6px;
+      background: #f8f9fa;
+      display: none;
+      text-align: center;
+    }
+    .thumbnail-header {
+      font-size: 11px;
+      color: #5f6368;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .thumbnail-box img {
+      max-width: 100%;
+      max-height: 110px;
+      object-fit: contain;
+      border-radius: 4px;
+      background: white;
+      border: 1px solid #e0e0e0;
+    }
     
     /* 四捨五入用サブエリアのスタイル */
     .sub-box {
@@ -198,6 +225,14 @@
           <span class="badge">基本</span>
         </div>
         <div class="hint">画面上で画像を Ctrl+V すると W/H を自動入力します</div>
+
+        <div class="thumbnail-box" id="thumbnailBox">
+          <div class="thumbnail-header">
+            <span>貼付中の画像プレビュー</span>
+            <span id="thumbnailInfo"></span>
+          </div>
+          <img id="thumbnailImg" alt="貼付画像のサムネイル">
+        </div>
         
         <div class="input-group">
           <label>幅 (W):</label>
@@ -394,129 +429,4 @@
       } else if (type === 'area') {
         newArea = parseFloat(sAInput.value);
         if (newArea > 0) {
-          const areaMm2 = newArea * 100;
-          const aspect = w / h;
-          newW = Math.sqrt(areaMm2 * aspect);
-          newH = Math.sqrt(areaMm2 / aspect);
-          newPercent = (newW / w) * 100;
-          if (updateInputs) {
-            sPInput.value = formatDec(newPercent);
-            sWInput.value = formatDec(newW);
-            sHInput.value = formatDec(newH);
-          }
-        }
-      }
-
-      if (newW > 0 && newH > 0) {
-        document.getElementById('resultScaled').value = `W ${formatRound(newW)}mm  H ${formatRound(newH)}mm\n${formatRound(newArea)}㎠`;
-        document.getElementById('resultScaledDec').value = `W ${formatDec(newW)}mm  H ${formatDec(newH)}mm\n${formatDec(newArea)}㎠`;
-      } else {
-        document.getElementById('resultScaled').value = '';
-        document.getElementById('resultScaledDec').value = '';
-      }
-    }
-
-    function copyText(text, msgId) {
-      if (!text) return;
-      navigator.clipboard.writeText(text).then(() => {
-        const msg = document.getElementById(msgId);
-        msg.textContent = 'コピーしました！Illustratorで貼り付けられます。';
-        setTimeout(() => msg.textContent = '', 3000);
-      });
-    }
-
-    // OCR用に画像を拡大・高コントラスト化する前処理
-    async function preprocessImageForOcr(imageFile) {
-      const bitmap = await createImageBitmap(imageFile);
-      const scale = 2;
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-
-      const ctx = canvas.getContext('2d');
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
-      ctx.filter = 'grayscale(100%) contrast(150%)';
-      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-
-      return new Promise((resolve) => {
-        canvas.toBlob((blob) => resolve(blob || imageFile), 'image/png');
-      });
-    }
-
-    // OCRテキストから W...mm / H...mm を抽出（F0015 等の別行は無視）
-    function parseWhFromText(rawText) {
-      const normalized = (rawText || '').replace(/\u3000/g, ' ');
-      const wMatch = normalized.match(/\bW\s*[:：]?\s*(\d+(?:\.\d+)?)\s*mm/i) ||
-                     normalized.match(/W\s*[:：]?\s*(\d+(?:\.\d+)?)\s*mm/i);
-      const hMatch = normalized.match(/\bH\s*[:：]?\s*(\d+(?:\.\d+)?)\s*mm/i) ||
-                     normalized.match(/H\s*[:：]?\s*(\d+(?:\.\d+)?)\s*mm/i);
-
-      const wVal = wMatch ? parseFloat(wMatch[1]) : NaN;
-      const hVal = hMatch ? parseFloat(hMatch[1]) : NaN;
-
-      if (!Number.isFinite(wVal) || !Number.isFinite(hVal) || wVal <= 0 || hVal <= 0) {
-        return null;
-      }
-      return { w: wVal, h: hVal };
-    }
-
-    let isOcrRunning = false;
-
-    document.addEventListener('paste', async (event) => {
-      const items = event.clipboardData?.items;
-      if (!items) return;
-
-      let imageFile = null;
-      for (const item of items) {
-        if (item.type && item.type.startsWith('image/')) {
-          imageFile = item.getAsFile();
-          break;
-        }
-      }
-
-      if (!imageFile) return;
-
-      event.preventDefault();
-      const msg = document.getElementById('msg1');
-
-      if (isOcrRunning) {
-        msg.textContent = '現在ほかの画像を読み取り中です…';
-        return;
-      }
-
-      isOcrRunning = true;
-      msg.textContent = '画像からW/Hサイズを読み取り中…';
-
-      try {
-        const processedBlob = await preprocessImageForOcr(imageFile);
-        const { data } = await Tesseract.recognize(processedBlob, 'eng');
-        const parsed = parseWhFromText(data.text);
-
-        if (!parsed) {
-          msg.textContent = 'W/Hのサイズ表記を読み取れませんでした。手入力してください。';
-          setTimeout(() => {
-            if (msg.textContent.startsWith('W/Hのサイズ表記')) msg.textContent = '';
-          }, 4000);
-          return;
-        }
-
-        document.getElementById('width').value = parsed.w;
-        document.getElementById('height').value = parsed.h;
-        calculate();
-
-        msg.textContent = `読取完了：W ${parsed.w}mm / H ${parsed.h}mm を反映しました`;
-        setTimeout(() => {
-          if (msg.textContent.startsWith('読取完了：')) msg.textContent = '';
-        }, 3500);
-      } catch (err) {
-        console.error(err);
-        msg.textContent = '画像読み取り中にエラーが発生しました。';
-      } finally {
-        isOcrRunning = false;
-      }
-    });
-  </script>
-
-</body>
-</html>
+          const area
