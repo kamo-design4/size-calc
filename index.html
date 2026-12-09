@@ -535,21 +535,48 @@
       box.style.display = 'block';
     }
 
-    // OCR用に画像を拡大・高コントラスト化する前処理
+    // OCR用に画像の明るさに応じて拡大・コントラストを自動調整する前処理
     async function preprocessImageForOcr(loadedImg) {
-      const scale = 2;
+      const scale = 3;
+      const width = Math.max(1, Math.round(loadedImg.naturalWidth * scale));
+      const height = Math.max(1, Math.round(loadedImg.naturalHeight * scale));
+
       const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(loadedImg.naturalWidth * scale));
-      canvas.height = Math.max(1, Math.round(loadedImg.naturalHeight * scale));
+      canvas.width = width;
+      canvas.height = height;
 
       const ctx = canvas.getContext('2d');
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
-      ctx.filter = 'grayscale(100%) contrast(150%)';
-      ctx.drawImage(loadedImg, 0, 0, canvas.width, canvas.height);
+      ctx.drawImage(loadedImg, 0, 0, width, height);
+
+      // サンプリングして平均輝度（0〜255）を計算
+      const sampleCanvas = document.createElement('canvas');
+      sampleCanvas.width = 40;
+      sampleCanvas.height = 40;
+      const sCtx = sampleCanvas.getContext('2d');
+      sCtx.drawImage(loadedImg, 0, 0, 40, 40);
+      const data = sCtx.getImageData(0, 0, 40, 40).data;
+
+      let sum = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        sum += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+      }
+      const avgBrightness = sum / (data.length / 4);
+
+      const outCanvas = document.createElement('canvas');
+      outCanvas.width = width;
+      outCanvas.height = height;
+      const outCtx = outCanvas.getContext('2d');
+      outCtx.imageSmoothingEnabled = true;
+      outCtx.imageSmoothingQuality = 'high';
+      outCtx.filter = avgBrightness < 128
+        ? 'grayscale(100%) brightness(135%) contrast(210%)'
+        : 'grayscale(100%) contrast(150%)';
+      outCtx.drawImage(canvas, 0, 0);
 
       return new Promise((resolve) => {
-        canvas.toBlob((blob) => resolve(blob || canvas.toDataURL('image/png')), 'image/png');
+        outCanvas.toBlob((blob) => resolve(blob || outCanvas.toDataURL('image/png')), 'image/png');
       });
     }
 
