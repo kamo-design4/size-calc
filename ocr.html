@@ -105,6 +105,9 @@
       resize: none;
       font-family: inherit;
     }
+    .textarea-wh {
+      height: 36px;
+    }
     .button-group {
       display: flex;
       gap: 8px;
@@ -191,7 +194,7 @@
       border: 1px solid #e0e0e0;
     }
     
-    /* 四捨五入用サブエリアのスタイル */
+    /* 四捨五入・W/Hのみ用サブエリアのスタイル */
     .sub-box {
       margin-top: 15px;
       padding: 12px;
@@ -246,13 +249,24 @@
           <span class="unit">mm</span>
         </div>
 
-        <textarea id="result" readonly placeholder="小数点なし（四捨五入）"></textarea>
-        <textarea id="resultDec" readonly placeholder="小数点第3位まで表示"></textarea>
+        <textarea id="result" readonly placeholder="小数点なし（四捨五入・面積あり）"></textarea>
+        <textarea id="resultDec" readonly placeholder="小数点第3位まで表示（面積あり）"></textarea>
 
         <div class="button-group">
           <button onclick="copyText(getVal('result'), 'msg1')">端数なしコピー</button>
           <button onclick="copyText(getVal('resultDec'), 'msg1')">小数第3位コピー</button>
         </div>
+
+        <div class="sub-box">
+          <div class="sub-box-title">【W・Hのみ（面積なし）】</div>
+          <textarea id="resultWhDec" class="textarea-wh" readonly placeholder="小数第3位（W・Hのみ）" style="margin-top: 0;"></textarea>
+          <textarea id="resultWhRound" class="textarea-wh" readonly placeholder="四捨五入（W・Hのみ）"></textarea>
+          <div class="button-group" style="margin-top: 6px;">
+            <button class="button-sub" onclick="copyText(getVal('resultWhDec'), 'msg1')">W/Hのみ（第3位）コピー</button>
+            <button class="button-sub" onclick="copyText(getVal('resultWhRound'), 'msg1')">W/Hのみ（四捨五入）コピー</button>
+          </div>
+        </div>
+
         <div class="msg msg-base" id="msg1"></div>
       </div>
 
@@ -289,14 +303,25 @@
         </div>
 
         <!-- メイン：小数第3位 -->
-        <textarea id="resultScaledDec" readonly placeholder="小数点第3位まで表示"></textarea>
+        <textarea id="resultScaledDec" readonly placeholder="小数点第3位まで表示（面積あり）"></textarea>
         <button class="button-scaled" style="margin-top: 8px;" onclick="copyText(getVal('resultScaledDec'), 'msg2')">変更後のサイズをコピー（小数第3位）</button>
         
         <!-- サブ：四捨五入（参考表示枠） -->
         <div class="sub-box">
           <div class="sub-box-title">【参考】四捨五入（整数表示）</div>
-          <textarea id="resultScaled" readonly placeholder="四捨五入結果" style="height: 44px; margin-top: 0;"></textarea>
+          <textarea id="resultScaled" readonly placeholder="四捨五入結果（面積あり）" style="height: 44px; margin-top: 0;"></textarea>
           <button class="button-sub" style="margin-top: 6px; width: 100%;" onclick="copyText(getVal('resultScaled'), 'msg2')">四捨五入結果をコピー</button>
+        </div>
+
+        <!-- サブ：変更後のW・Hのみ（面積なし） -->
+        <div class="sub-box">
+          <div class="sub-box-title">【変更後】W・Hのみ（面積なし）</div>
+          <textarea id="resultScaledWhDec" class="textarea-wh" readonly placeholder="小数第3位（W・Hのみ）" style="margin-top: 0;"></textarea>
+          <textarea id="resultScaledWhRound" class="textarea-wh" readonly placeholder="四捨五入（W・Hのみ）"></textarea>
+          <div class="button-group" style="margin-top: 6px;">
+            <button class="button-sub" onclick="copyText(getVal('resultScaledWhDec'), 'msg2')">変更後W/H（第3位）コピー</button>
+            <button class="button-sub" onclick="copyText(getVal('resultScaledWhRound'), 'msg2')">変更後W/H（四捨五入）コピー</button>
+          </div>
         </div>
 
         <div class="msg msg-scaled" id="msg2"></div>
@@ -321,6 +346,14 @@
       return Math.round(num);
     }
 
+    function formatWhDec(w, h) {
+      return `W ${formatDec(w)}mm  H ${formatDec(h)}mm`;
+    }
+
+    function formatWhRound(w, h) {
+      return `W ${formatRound(w)}mm  H ${formatRound(h)}mm`;
+    }
+
     function getVal(id) {
       return document.getElementById(id).value;
     }
@@ -339,6 +372,8 @@
 
         document.getElementById('result').value = `W ${formatRound(w)}mm  H ${formatRound(h)}mm\n${formatRound(rawArea)}㎠`;
         document.getElementById('resultDec').value = `W ${formatDec(w)}mm  H ${formatDec(h)}mm\n${formatDec(rawArea)}㎠`;
+        document.getElementById('resultWhDec').value = formatWhDec(w, h);
+        document.getElementById('resultWhRound').value = formatWhRound(w, h);
 
         sP.disabled = false;
         sW.disabled = false;
@@ -352,11 +387,17 @@
 
         document.getElementById('resultScaled').value = `W ${formatRound(w)}mm  H ${formatRound(h)}mm\n${formatRound(rawArea)}㎠`;
         document.getElementById('resultScaledDec').value = `W ${formatDec(w)}mm  H ${formatDec(h)}mm\n${formatDec(rawArea)}㎠`;
+        document.getElementById('resultScaledWhDec').value = formatWhDec(w, h);
+        document.getElementById('resultScaledWhRound').value = formatWhRound(w, h);
       } else {
         document.getElementById('result').value = '';
         document.getElementById('resultDec').value = '';
+        document.getElementById('resultWhDec').value = '';
+        document.getElementById('resultWhRound').value = '';
         document.getElementById('resultScaled').value = '';
         document.getElementById('resultScaledDec').value = '';
+        document.getElementById('resultScaledWhDec').value = '';
+        document.getElementById('resultScaledWhRound').value = '';
         sP.value = '';
         sW.value = '';
         sH.value = '';
@@ -445,9 +486,13 @@
       if (newW > 0 && newH > 0) {
         document.getElementById('resultScaled').value = `W ${formatRound(newW)}mm  H ${formatRound(newH)}mm\n${formatRound(newArea)}㎠`;
         document.getElementById('resultScaledDec').value = `W ${formatDec(newW)}mm  H ${formatDec(newH)}mm\n${formatDec(newArea)}㎠`;
+        document.getElementById('resultScaledWhDec').value = formatWhDec(newW, newH);
+        document.getElementById('resultScaledWhRound').value = formatWhRound(newW, newH);
       } else {
         document.getElementById('resultScaled').value = '';
         document.getElementById('resultScaledDec').value = '';
+        document.getElementById('resultScaledWhDec').value = '';
+        document.getElementById('resultScaledWhRound').value = '';
       }
     }
 
@@ -514,12 +559,10 @@
         .replace(/\u3000/g, ' ')
         .replace(/[|｜]/g, ' ');
 
-      // W... の後ろの数値（mmが切れていても拾う）
       const wMatch =
         normalized.match(/(?:^|[\s:：])W\s*[:：\-—]?\s*(\d+(?:\.\d+)?)(?=\s*(?:m{1,2}|$|\r|\n|[^0-9.]))/im) ||
         normalized.match(/W\s*[:：\-—]?\s*(\d+(?:\.\d+)?)/i);
 
-      // H... の後ろの数値（mmが切れていても拾う）
       const hMatch =
         normalized.match(/(?:^|[\s:：])H\s*[:：\-—]?\s*(\d+(?:\.\d+)?)(?=\s*(?:m{1,2}|$|\r|\n|[^0-9.]))/im) ||
         normalized.match(/H\s*[:：\-—]?\s*(\d+(?:\.\d+)?)/i);
