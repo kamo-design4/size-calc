@@ -508,13 +508,21 @@
       });
     }
 
-    // OCRテキストから W...mm / H...mm を抽出（F0015 等の別行は無視）
+    // OCRテキストから W / H の数値を抽出（mmの欠け・間に図形が入るケースにも対応）
     function parseWhFromText(rawText) {
-      const normalized = (rawText || '').replace(/\u3000/g, ' ');
-      const wMatch = normalized.match(/\bW\s*[:：]?\s*(\d+(?:\.\d+)?)\s*mm/i) ||
-                     normalized.match(/W\s*[:：]?\s*(\d+(?:\.\d+)?)\s*mm/i);
-      const hMatch = normalized.match(/\bH\s*[:：]?\s*(\d+(?:\.\d+)?)\s*mm/i) ||
-                     normalized.match(/H\s*[:：]?\s*(\d+(?:\.\d+)?)\s*mm/i);
+      const normalized = (rawText || '')
+        .replace(/\u3000/g, ' ')
+        .replace(/[|｜]/g, ' ');
+
+      // W... の後ろの数値（mmが切れていても拾う）
+      const wMatch =
+        normalized.match(/(?:^|[\s:：])W\s*[:：\-—]?\s*(\d+(?:\.\d+)?)(?=\s*(?:m{1,2}|$|\r|\n|[^0-9.]))/im) ||
+        normalized.match(/W\s*[:：\-—]?\s*(\d+(?:\.\d+)?)/i);
+
+      // H... の後ろの数値（mmが切れていても拾う）
+      const hMatch =
+        normalized.match(/(?:^|[\s:：])H\s*[:：\-—]?\s*(\d+(?:\.\d+)?)(?=\s*(?:m{1,2}|$|\r|\n|[^0-9.]))/im) ||
+        normalized.match(/H\s*[:：\-—]?\s*(\d+(?:\.\d+)?)/i);
 
       const wVal = wMatch ? parseFloat(wMatch[1]) : NaN;
       const hVal = hMatch ? parseFloat(hMatch[1]) : NaN;
